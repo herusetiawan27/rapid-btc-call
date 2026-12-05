@@ -32,6 +32,16 @@ function main(): void {
   if (ENTRY.trim().length === 0) {
     throw new Error("entry must not be only whitespace");
   }
+  // The brief calls for ONE line: a newline would split the call and the
+  // judge reads a single line, so reject any line break outright.
+  if (/[\r\n]/.test(ENTRY)) {
+    throw new Error("entry must be a single line (no line breaks)");
+  }
+  // No leading/trailing space: the gate counts characters, so padding
+  // would silently eat the budget without adding meaning.
+  if (ENTRY !== ENTRY.trim()) {
+    throw new Error("entry must not start or end with whitespace");
+  }
   // The call must commit to a level, a timeframe, and an invalidation.
   for (const required of ["$42,000", "Monday", "$48k"]) {
     if (!ENTRY.includes(required)) {
@@ -44,10 +54,11 @@ function main(): void {
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, ENTRY, "utf8");
 
-  // Verify byte-for-byte what was written.
-  const back = readFileSync(outPath, "utf8");
-  if (back !== ENTRY) {
-    throw new Error("verification failed: entry.txt does not match ENTRY");
+  // Verify byte-for-byte what was written: compare the raw bytes, not
+  // just the decoded string, so an encoding slip cannot hide.
+  const back = readFileSync(outPath);
+  if (!back.equals(Buffer.from(ENTRY, "utf8"))) {
+    throw new Error("verification failed: entry.txt bytes do not match ENTRY");
   }
   console.log(`wrote ${outPath} (${chars.length} chars, ${Buffer.byteLength(ENTRY, "utf8")} bytes)`);
 }
